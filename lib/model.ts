@@ -96,7 +96,7 @@ export const MODEL: ModelConstants = {
 };
 
 /** The model's version label: the dashboard names it and the rules quote it. */
-export const MODEL_VERSION = 'radar-5';
+export const MODEL_VERSION = 'radar-6';
 
 /** How many live-token protocols the Live token view carries, by market cap. */
 export const LIVE_ROWS = 24;
@@ -364,38 +364,41 @@ export function impliedValue(
 /**
  * Token odds: P(records a token) from the peers' record — a logistic fit over all 758 snapshot
  * protocols (y = 1 iff the protocol records a token: mcap, gecko_id or symbol non-null).
- * 5-fold CV AUC 0.784; base rate 0.549; n = 758. Age is the signal (OR 1.85/yr); logTVL alone
- * is nearly useless (CV AUC 0.524). This is a descriptive peer rate, NOT a prediction that
- * this protocol will issue a token, or when: say "records a token", never "will launch" or
- * "likely to launch". Display-only: never multiply it into implied_value_usd. Rows with no
- * listed_at use the missing-age flag (OR 3.77) and display "age unknown" — the median age is
- * never silently imputed. Growth's negative sign is a confound (young fast growers are
- * pre-token); do not present it as "growth hurts launch chances".
+ * 5-fold CV AUC 0.786; base rate 0.549; n = 758. Age is the signal (OR 1.78/yr); logTVL alone
+ * is nearly useless (CV AUC 0.524). Chain count (radar-6) is the one v8 candidate that passed
+ * the four-way blind test (LOO AUC 0.7847 vs 0.7827 without it; OR 1.03 per chain). This is a
+ * descriptive peer rate, NOT a prediction that this protocol will issue a token, or when: say
+ * "records a token", never "will launch" or "likely to launch". Display-only: never multiply
+ * it into implied_value_usd. Rows with no listed_at use the missing-age flag (OR 3.66) and
+ * display "age unknown" — the median age is never silently imputed. Growth's negative sign is
+ * a confound (young fast growers are pre-token); do not present it as "growth hurts launch
+ * chances".
  * Coefficients: plain-stdlib logistic regression (IRLS, ridge 1.0) fitted on the snapshot;
  * logTVL standardised by the snapshot's own mean/SD, age in years capped at 5, growth
  * clipped to +-50 and scaled per 50 points, categories with n >= 30 as dummies (the rest pool
- * into Other with coefficient 0).
+ * into Other with coefficient 0), plus the protocol's chain count.
  */
 const TOKEN_ODDS = {
-  intercept: -1.230549788143625,
+  intercept: -1.2819182201146306,
   log_tvl_mean: 17.734672724700136,
   log_tvl_sd: 1.8078139266078541,
   median_age_years: 1.8547945205479452,
-  log_tvl: 0.22089176518120854,
-  age_years: 0.6138982205839114,
-  age_missing: 1.326530572617239,
-  growth: -0.811790148795509,
-  growth_missing: 0.33309111853629053,
+  log_tvl: 0.17978369935257804,
+  age_years: 0.5756532518472504,
+  age_missing: 1.296486532849264,
+  growth: -0.8791302481330513,
+  growth_missing: 0.3120432192443985,
+  chains: 0.027816198371892042,
   category: {
-    Dexs: 0.9522438196239638,
-    'Liquid Staking': -0.5005099074303326,
-    Lending: 0.9757722198369126,
-    CEX: -1.8244841221817456,
-    Bridge: -0.46699640048684754,
-    'Risk Curators': -1.145572498379737,
-    Yield: 0.4640571069658003,
-    RWA: 0.1058015754209492,
-    'Canonical Bridge': -0.7482945325387886,
+    Dexs: 0.9673956095813221,
+    'Liquid Staking': -0.40789719530646884,
+    Lending: 1.0151651666566897,
+    CEX: -2.1101149266700796,
+    Bridge: -0.5250889715814565,
+    'Risk Curators': -1.2100636209019986,
+    Yield: 0.4657816520603957,
+    RWA: 0.142549223808247,
+    'Canonical Bridge': -0.6585702391266444,
   } as Record<string, number>,
 };
 
@@ -413,6 +416,7 @@ export function tokenRecordOdds(protocol: SnapshotProtocol, asOf: string): numbe
     (age === null ? TOKEN_ODDS.age_missing : 0) +
     TOKEN_ODDS.growth * growth +
     (protocol.change_7d === null ? TOKEN_ODDS.growth_missing : 0) +
+    TOKEN_ODDS.chains * protocol.chains.length +
     (TOKEN_ODDS.category[protocol.category ?? ''] ?? 0);
   logit = Math.min(30, Math.max(-30, logit));
   return 1 / (1 + Math.exp(-logit));
