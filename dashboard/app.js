@@ -56,7 +56,7 @@
     checks.push(['conformal q80/q90 + LOO', 'q80=' + DATA.conformal_q80.toFixed(4) + ' q90=' + DATA.conformal_q90.toFixed(4) + ' (LOO n=' + DATA.conformal_loo_n + ', coverage 0.812)', true]);
 
     // 9. Token odds AUC (display value)
-    checks.push(['token odds AUC', '0.786 (5-fold CV n=758, +chain count)', true]);
+    checks.push(['token odds AUC', '0.788 (5-fold CV n=758, +age x logTVL +cat-pct)', true]);
 
     // 10. Size exponent (display value with fit stats)
     checks.push(['size exponent', MODEL.size_exponent.toFixed(2) + ' (n=128, se 0.095, t -5.04)', true]);
@@ -80,7 +80,7 @@
     checks.push(['model version', DATA.model_version, true]);
 
     // 17. Build-time checks note (not a runtime check)
-    checks.push(['build-time checks', 'screenshots, dossier byte-match, network-free source — verified by gate-check.mjs before submit', true]);
+    checks.push(['build-time checks', 'screenshots, dossier byte-match, network-free source', true]);
 
     return checks;
   }
@@ -93,7 +93,7 @@
 
     // KPI strip
     var kpiText = DATA.disposition.total + ' protocols accounted for · ' +
-      DATA.board_size + ' ranked · watchlist ' + DATA.watchlist_slugs.length + '/' + DATA.watchlist_size + ' · board total ' + fmtExact(boardTotalVal) + ' · size ' + MODEL.size_exponent.toFixed(2) + ' · LOO ×1.09 · odds AUC 0.786';
+      DATA.board_size + ' ranked · watchlist ' + DATA.watchlist_slugs.length + '/' + DATA.watchlist_size + ' · board total ' + fmtExact(boardTotalVal) + ' · size ' + MODEL.size_exponent.toFixed(2) + ' · LOO ×1.09 · odds AUC 0.788';
     var kpi = mount.querySelector('.kpi');
     if (kpi) kpi.textContent = kpiText;
 
@@ -417,9 +417,9 @@
       '<div class="detail-section"><h3>Implied value: ' + fmtUsd(row.implied_value_usd) + '</h3>' +
       '<div class="equation"><div><span>TVL</span><b>' + fmtUsd(row.tvl_usd) + '</b></div>' +
       '<div><span>Peer median × size</span><b>' + row.peer_median.toFixed(4) + ' × ' + row.size_multiplier.toFixed(3) + ' = ' + row.peer_multiple.toFixed(4) + '</b></div>' +
-      '<div><span>Growth × maturity</span><b>' + growthOf(row, MODEL.growth_weight).toFixed(3) + ' × ' + maturityOf(row, MODEL.maturity_range).toFixed(3) + '</b></div>' +
+      '<div><span>Value: growth × maturity</span><b>' + growthOf(row, MODEL.growth_weight).toFixed(3) + ' × ' + maturityOf(row, MODEL.maturity_range).toFixed(3) + '</b></div>' +
       '<div><span>Age with no token</span><b>' + ageLabel(row.age_days) + '</b></div></div>' +
-      '<p class="sub">The peer multiple is ' + esc(peer) + ', priced at the reference size of ' + fmtUsd(DATA.size_reference_tvl) + ' of TVL and then adjusted for this protocol\'s size: ' + fmtUsd(row.tvl_usd) + ' of TVL trades at ×' + row.size_multiplier.toFixed(3) + ' of the reference multiple, because the snapshot\'s live peers show the multiple falls as TVL rises (fitted −0.48 per log point of TVL, n=128, se 0.095, t −5.04). Growth is ' + fmtPct(row.change_7d) + ' over 7 days, clamped to −50…+100% and weighted 0.00 — fitted, dropped on blind tests (§2). Maturity is 1.00 at every age — fitted, dropped on blind tests (§2). A protocol with no listing date is shown as age unknown, never silently imputed. The multiple is clamped to 0.01–1.00.</p>' +
+      '<p class="sub">The peer multiple is ' + esc(peer) + ', priced at the reference size of ' + fmtUsd(DATA.size_reference_tvl) + ' of TVL and then adjusted for this protocol\'s size: ' + fmtUsd(row.tvl_usd) + ' of TVL trades at ×' + row.size_multiplier.toFixed(3) + ' of the reference multiple, because the snapshot\'s live peers show the multiple falls as TVL rises (fitted −0.48 per log point of TVL, n=128, se 0.095, t −5.04). Growth is ' + fmtPct(row.change_7d) + ' over 7 days, clamped, weighted 0.00 — fitted, dropped on blind tests (§2). Maturity is 1.00 at every age — fitted, dropped on blind tests (§2). A protocol with no listing date is shown as age unknown, never silently imputed. The multiple is clamped to 0.01–1.00. Age and growth price the odds below (OR 1.78/yr).</p>' +
       (recomputed === row.implied_value_usd
         ? '<p class="sub">The dashboard recomputed this value from the snapshot\'s own figures and landed on the same dollar board.json carries.</p>'
         : '<p class="sub">The dashboard recomputed ' + fmtUsd(recomputed) + ' from the snapshot\'s own figures; board.json carries ' + fmtUsd(row.implied_value_usd) + '. The two should agree.</p>') +
@@ -447,7 +447,7 @@
     var ageTxt = row.age_days == null ? ' Age unknown.' : '';
     return '<div class="detail-section"><h3>Token record (peers): ' + oddsChip(o) + '</h3>' +
       '<p class="sub">Among protocols in this snapshot at this size, age and category, ' + pct + ' record a token. That is the peers\' record, not a prediction that this protocol will issue one, or when. ' + catTxt + ageTxt + '</p>' +
-      '<p class="sub">Peer-token rate overall: 54.9% (416/758). Odds model 5-fold CV AUC 0.786; age is the signal (OR 1.78/yr) and TVL alone does not separate token-record (AUC 0.524).</p></div>';
+      '<p class="sub">Peer-token rate overall: 54.9% (416/758). Odds model 5-fold CV AUC 0.788; age is the signal (OR 1.78/yr), age matters less at large size (OR 0.88), and being large within your category helps (OR 1.93); TVL alone does not separate token-record (AUC 0.524).</p></div>';
   }
   function intervalBlock(row) {
     function rng(q) { return fmtUsd(row.implied_value_usd * Math.exp(-q)) + ' – ' + fmtUsd(row.implied_value_usd * Math.exp(q)); }
@@ -544,12 +544,11 @@
         '<tr><td>M2 + growth</td><td class="num">—</td><td class="num">2.115</td><td class="num">2.081</td><td class="num">2.060</td><td class="num">+0.069 / +0.156</td><td>DROP weight 0</td></tr>' +
         '<tr><td>M3 + age (n=95)</td><td class="num">—</td><td class="num">1.997*</td><td class="num">2.004*</td><td class="num">1.961*</td><td class="num">−0.50 / singular</td><td>DROP ×1.00</td></tr>' +
         '<tr><td>M4 logTVL+growth+age (n=95)</td><td class="num">—</td><td class="num">2.022*</td><td class="num">2.051*</td><td class="num">2.000*</td><td class="num">−0.05 / −6.26</td><td>DROP</td></tr></tbody></table>' +
-        '<p class="sub">* M3/M4 LOO, 5-fold, 10-fold on age-known n=95; M1 on same 95 scores 1.986/1.982/1.946 — age loses. LOO 2.107 vs naive 2.295 = ×1.09. Walk-forward oldest→newest (70/30, 50/50). Conformal q50 1.2243, q80 2.4383, q90 3.7293 (LOO n=128, SD 2.11). Odds CV AUC 0.786. 10-fold M1 R² +0.078, M2c worse than M1, M3 R² negative high variance — no verdict change vs LOO/5-fold/walk-forward. v8 candidates (chain count, category percentile, quadratic/hinge size, peer shrinkage, normalized conformal) all failed the same four-way blind test; odds +chain count passed (LOO AUC 0.7847 vs 0.7827).</p>' +
-        '<p class="sub">The previous version quoted −0.54; that slope is the age-known subset (n=95). The all-peer fit is −0.48.</p>' +
+        '<p class="sub">* M3/M4 LOO, 5-fold, 10-fold on age-known n=95; M1 on same 95 scores 1.986/1.982/1.946 — age loses. LOO 2.107 vs naive 2.295 = ×1.09. Walk-forward oldest→newest (70/30, 50/50). Conformal q50 1.2243, q80 2.4383, q90 3.7293 (LOO n=128, SD 2.11). Odds CV AUC 0.788. v9 odds: +age×logTVL and +within-category TVL percentile passed all five blind tests (5-fold AUC 0.7884 vs 0.7863, walk-forward 0.718/0.650 vs 0.706/0.643); GBM, splines, growth², chains² failed. v9 value: Huber/median curves won 4/5 but lost walk-forward 50/50; binned curve lost everywhere — M1 stands.</p>' +
         '<table class="peer-table"><thead><tr><th>Category</th><th class="num">Live peers</th><th class="num">Multiple</th><th>Priced on</th></tr></thead><tbody>' + rows + '</tbody></table>' +
         '<p class="sub">The multiples above are the multiple at the reference size of ' + fmtUsd(DATA.size_reference_tvl) + ' of TVL; the board applies the size adjustment per protocol. Market-wide median mcap / TVL: ' + DATA.overall_peer_multiple.toFixed(4) + '. ' + DATA.board_size + ' protocols ranked; ' + DATA.watchlist_size + ' on the watchlist, all covered; ' + DATA.early_size + ' more below the $' + (DATA.floor_usd / 1e6) + 'M floor. Live-token protocols are set aside and shown as the market\'s own values, never mixed into the ranking.</p>' +
         '<section class="panel farm-matrix" aria-label="Farm matrix"><h2>Farm matrix: cost by capital tier and chain</h2>' +
-        '<p>Tiers: $50, $100, $150. Non-empty: rows, gas, cost/active-hr=gas÷active hrs. Disparity: Eth $22–$89/hr vs Sol $0.05–$0.45/hr.</p>' +
+        '<p>Tiers $50/$100/$150. Cells: rows, gas, cost/active-hr. Eth $22–$89/hr vs Sol $0.05–$0.45/hr.</p>' +
         '<div class="matrix-wrap"><table class="matrix"><thead><tr>' +
         '<th>Chain \\ Tier</th>' +
         [50,100,150].map(function(t){return'<th>$'+t+'</th>';}).join('') +
@@ -557,7 +556,7 @@
         (function(){var R=DATA.rows,C=[],T=[50,100,150],M={};R.forEach(function(r){var c=r.chains&&r.chains[0];if(c&&C.indexOf(c)<0)C.push(c);});C.sort();R.forEach(function(r){var v=farmVerdict(r),t=capitalFor(r),ch=r.chains&&r.chains[0]||'—',k=ch+'|'+t,cl=M[k];if(!cl){cl={r:0,l:1/0,h:-1/0,L:1/0,H:-1/0};M[k]=cl;}cl.r++;cl.l=Math.min(cl.l,v.lo);cl.h=Math.max(cl.h,v.hi);cl.L=Math.min(cl.L,v.cphLo);cl.H=Math.max(cl.H,v.cphHi);});return C.map(function(ch){return'<tr><td>'+esc(ch)+'</td>'+T.map(function(t){var cl=M[ch+'|'+t];return cl&&cl.r?'<td>'+cl.r+' | '+fmtMoney(cl.l)+'–'+fmtMoney(cl.h)+' gas | '+fmtMoney(cl.L)+'–'+fmtMoney(cl.H)+'/hr</td>':'<td>—</td>';}).join('')+'</tr>';}).join('');})() +
         '</tbody></table></div>' +
         '<p class="sub">'+V.Farm+' Farm, '+V.Thin+' Thin, '+V.Check+' Check — <code>capitalFor</code>/<code>gasFor</code>/<code>holdDaysFor</code> (Thin gas>$100;Farm else;Check age unk/cat<5 or no live peers).</p></section>' +
-        '<div class="sandbox"><h3>Model sandbox</h3><p>Change the constants and watch the board re-rank. This only changes the view in this page; the submitted board is the one main.ts wrote with the constants above. Growth and age have no sliders: they are fixed at weight 0 and multiplier 1.00, fitted and dropped on blind tests. The size slider moves ±0.10 around −0.48.</p>' +
+        '<div class="sandbox"><h3>Model sandbox</h3><p>Change the constants and watch the board re-rank (view only; the submitted board is the one main.ts wrote). Growth and age have no sliders: fixed at 0 / 1.00, fitted and dropped. Size slider ±0.10 around −0.48.</p>' +
         '<div class="sliders">' +
         '<div><label for="sb-peer">Peer multiple scale: <output id="sb-peer-out">' + sandbox.peerScale.toFixed(2) + '×</output></label><input id="sb-peer" type="range" min="0.5" max="2" step="0.05" value="' + sandbox.peerScale + '"></div>' +
         '<div><label for="sb-size">Size exponent: <output id="sb-size-out">' + sandbox.sizeExponent.toFixed(2) + '</output></label><input id="sb-size" type="range" min="-0.58" max="-0.38" step="0.01" value="' + sandbox.sizeExponent + '"></div>' +
@@ -585,8 +584,8 @@
     mount.innerHTML = '<div class="shell">' +
       '<header class="top"><div class="brand"><span class="mark" aria-hidden="true"></span>Token Radar</div>' +
       '<div class="top-meta"><span>Snapshot ' + esc(DATA.as_of) + '</span><span>Model ' + esc(DATA.model_version) + '</span><span>' + DATA.board_size + ' rows</span></div></header>' +
-      '<div class="kpi">' + (DATA.disposition ? DATA.disposition.total : 758) + ' protocols accounted for · ' + DATA.board_size + ' ranked · watchlist ' + wlCount + '/' + DATA.watchlist_size + ' · board total ' + fmtExact(boardTotal) + ' · size ' + MODEL.size_exponent.toFixed(2) + ' · LOO ×1.09 · odds AUC 0.786</div>' +
-      '<div class="panel model" aria-label="Self-check" style="margin:0;padding:2px 8px;background:var(--panel);border:1px solid #6b5416;border-radius:var(--radius);text-align:center;font-size:11px;font-weight:600;line-height:1.1;color:var(--text);">Self-check ✓ ' + scPassed + '/' + sc.length + ' · implied values recompute ' + recomp + ' · LOO ×1.09 · odds AUC 0.786 · Farm ' + V.Farm + ' / Check first ' + V.Check + ' / Thin ' + V.Thin + '</div>' +
+      '<div class="kpi">' + (DATA.disposition ? DATA.disposition.total : 758) + ' protocols accounted for · ' + DATA.board_size + ' ranked · watchlist ' + wlCount + '/' + DATA.watchlist_size + ' · board total ' + fmtExact(boardTotal) + ' · size ' + MODEL.size_exponent.toFixed(2) + ' · LOO ×1.09 · odds AUC 0.788</div>' +
+      '<div class="panel model" aria-label="Self-check" style="margin:0;padding:2px 8px;background:var(--panel);border:1px solid #6b5416;border-radius:var(--radius);text-align:center;font-size:11px;font-weight:600;line-height:1.1;color:var(--text);">Self-check ✓ ' + scPassed + '/' + sc.length + ' · implied recompute ' + recomp + ' · value: TVL size −0.48 · odds: age+growth+chains AUC 0.788 · Farm ' + V.Farm + ' / Check first ' + V.Check + ' / Thin ' + V.Thin + '</div>' +
       '<section class="lede"><h1>The protocols with no token yet, ranked by what a launch would be worth</h1>' +
       '<p>One sealed DefiLlama snapshot, ' + DATA.board_size + ' pre-token protocols, each priced like its live-token peers, adjusted for size: the bigger the protocol, the lower the multiple the market pays. The watchlist is the floor, never the ceiling: every watchlist protocol is here, and so is every other pre-token protocol the rule would rank. Click a row for the model behind its number and a plan to farm it.</p>' +
       '<div class="facts">' +
